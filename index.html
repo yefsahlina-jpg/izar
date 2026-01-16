@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Izar: La Guerre des Roses</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce': 'bounce 1s infinite',
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'fade-in-up': 'fadeInUp 0.8s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        fadeInUp: { '0%': { opacity: '0', transform: 'translateY(20px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #050505; color: #e0e0e0; font-family: 'Courier New', Courier, monospace; }
+        .glitch-text { text-shadow: 2px 0 #ff00ff, -2px 0 #00ffff; }
+        button { touch-action: manipulation; }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #111; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        // --- ICONS ---
+        const IconBase = ({ d, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                {Array.isArray(d) ? d.map((path, i) => <path key={i} d={path} />) : <path d={d} />}
+            </svg>
+        );
+
+        const Icons = {
+            Heart: (p) => <IconBase d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" {...p} />,
+            Shield: (p) => <IconBase d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" {...p} />,
+            Zap: (p) => <IconBase d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" {...p} />,
+            Info: (p) => <IconBase d={["M12 16v-4", "M12 8h.01", "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"]} {...p} />,
+            ChevronRight: (p) => <IconBase d="M9 18l6-6-6-6" {...p} />,
+            Activity: (p) => <IconBase d="M22 12h-4l-3 9L9 3l-3 9H2" {...p} />,
+            Skull: (p) => <IconBase d={["M11 10.5h.01", "M12.5 10.5h.01", "M12 21c5 0 9-4 9-9 0-5-4-9-9-9s-9 4-9 9 0 9 4 9 9 9z", "M9 16v2", "M15 16v2"]} {...p} />,
+            Droplets: (p) => <IconBase d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" {...p} />,
+            MapPin: (p) => <IconBase d={["M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z", "M12 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"]} {...p} />,
+            Target: (p) => <IconBase d={["M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20z", "M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z"]} {...p} />,
+            Pill: (p) => <IconBase d="M10.5 20.5l10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z" {...p} />,
+            Utensils: (p) => <IconBase d={["M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", "M7 2v20", "M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"]} {...p} />,
+            BicepsFlexed: (p) => <IconBase d={["M7 17l-2-2 2-2 3 3 5-5 5 5-8 8-5-5z"]} {...p} />,
+            RefreshCw: (p) => <IconBase d={["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"]} {...p} />,
+            AlertTriangle: (p) => <IconBase d={["M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z", "M12 9v4", "M12 17h.01"]} {...p} />,
+            Brain: (p) => <IconBase d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2z M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2z" {...p} />,
+            History: (p) => <IconBase d={["M3 3v5h5", "M3.05 13A9 9 0 1 0 6 5.3L3 8"]} {...p} />,
+            User: (p) => <IconBase d={["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"]} {...p} />,
+            Calendar: (p) => <IconBase d={["M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z", "M16 2v4", "M8 2v4", "M3 10h18"]} {...p} />,
+            Briefcase: (p) => <IconBase d={["M20 7h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2z", "M8 7V4h8v3"]} {...p} />,
+            Star: (p) => <IconBase d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" {...p} />,
+            Atom: (p) => <IconBase d={["M20.2 7.8l-7.7 7.7a5.5 5.5 0 0 1-7.7 0l7.7-7.7a5.5 5.5 0 0 1 7.7 0z", "M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0z"]} {...p} />,
+            X: (p) => <IconBase d={["M18 6L6 18", "M6 6l12 12"]} {...p} />,
+            Eye: (p) => <IconBase d={["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"]} {...p} />,
+            Volume2: (p) => <IconBase d={["M11 5L6 9H2v6h4l5 4V5z", "M19.07 4.93a10 10 0 0 1 0 14.14", "M15.54 8.46a5 5 0 0 1 0 7.07"]} {...p} />,
+            VolumeX: (p) => <IconBase d={["M11 5L6 9H2v6h4l5 4V5z", "M23 9l-6 6", "M17 9l6 6"]} {...p} />,
+            ArrowUp: (p) => <IconBase d="M12 19V5M5 12l7-7 7 7" {...p} />,
+            ArrowDown: (p) => <IconBase d="M12 5v14M19 12l-7 7-7-7" {...p} />,
+            ArrowLeft: (p) => <IconBase d="M19 12H5M12 19l-7-7 7-7" {...p} />,
+            ArrowRight: (p) => <IconBase d="M5 12h14M12 5l7 7-7 7" {...p} />,
+        };
+
+        // --- AUDIO SYSTEM ---
+        const useAudioSystem = (level, active) => {
+            const audioCtxRef = useRef(null);
+            const masterGainRef = useRef(null);
+            const oscillatorsRef = useRef([]);
+            const isMuted = useRef(false);
+
+            useEffect(() => {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!audioCtxRef.current) {
+                    audioCtxRef.current = new AudioContext();
+                    masterGainRef.current = audioCtxRef.current.createGain();
+                    masterGainRef.current.gain.value = 0.1;
+                    masterGainRef.current.connect(audioCtxRef.current.destination);
+                }
+                
+                const resumeAudio = () => {
+                    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+                        audioCtxRef.current.resume();
+                    }
+                };
+                window.addEventListener('click', resumeAudio);
+                window.addEventListener('keydown', resumeAudio);
+                window.addEventListener('touchstart', resumeAudio);
+
+                return () => {
+                    window.removeEventListener('click', resumeAudio);
+                    window.removeEventListener('keydown', resumeAudio);
+                    window.removeEventListener('touchstart', resumeAudio);
+                };
+            }, []);
+
+            useEffect(() => {
+                if (!active || !audioCtxRef.current || !masterGainRef.current) {
+                    oscillatorsRef.current.forEach(osc => { try{osc.stop();}catch(e){} });
+                    oscillatorsRef.current = [];
+                    return;
+                }
+                
+                const ctx = audioCtxRef.current;
+                const master = masterGainRef.current;
+                
+                oscillatorsRef.current.forEach(osc => { try{osc.stop();}catch(e){} });
+                oscillatorsRef.current = [];
+
+                if (level === 1) { // 3088
+                    const osc1 = ctx.createOscillator();
+                    osc1.type = 'sawtooth';
+                    osc1.frequency.value = 55;
+                    const filter = ctx.createBiquadFilter();
+                    filter.type = 'lowpass'; filter.frequency.value = 400;
+                    const lfo = ctx.createOscillator();
+                    lfo.frequency.value = 0.1; 
+                    const lfoGain = ctx.createGain();
+                    lfoGain.gain.value = 200;
+                    lfo.connect(lfoGain); lfoGain.connect(filter.frequency);
+                    osc1.connect(filter); filter.connect(master);
+                    osc1.start(); lfo.start();
+                    oscillatorsRef.current.push(osc1, lfo);
+                } else if (level === 2) { // 2030
+                    [40, 45, 38].forEach(freq => {
+                        const osc = ctx.createOscillator();
+                        osc.type = 'sine'; osc.frequency.value = freq;
+                        const gain = ctx.createGain(); gain.gain.value = 0.2;
+                        osc.connect(gain); gain.connect(master);
+                        osc.start(); oscillatorsRef.current.push(osc);
+                    });
+                } else if (level === 3) { // 2019
+                    const pad = ctx.createOscillator();
+                    pad.type = 'triangle'; pad.frequency.value = 220; 
+                    const padGain = ctx.createGain(); padGain.gain.value = 0.05;
+                    pad.connect(padGain); padGain.connect(master);
+                    pad.start(); oscillatorsRef.current.push(pad);
+                } else { // Paradox
+                    const osc = ctx.createOscillator();
+                    osc.type = 'square'; osc.frequency.value = 60;
+                    const filter = ctx.createBiquadFilter();
+                    filter.type = 'bandpass'; filter.Q.value = 5;
+                    const lfo = ctx.createOscillator();
+                    lfo.type = 'sawtooth'; lfo.frequency.value = 0.2;
+                    const lg = ctx.createGain(); lg.gain.value = 400;
+                    lfo.connect(lg); lg.connect(filter.frequency);
+                    osc.connect(filter); filter.connect(master);
+                    osc.start(); lfo.start();
+                    oscillatorsRef.current.push(osc, lfo);
+                }
+            }, [level, active]);
+
+            return {
+                toggleMute: () => {
+                    if (masterGainRef.current) {
+                        isMuted.current = !isMuted.current;
+                        masterGainRef.current.gain.value = isMuted.current ? 0 : 0.1;
+                    }
+                }
+            };
+        };
+
+        // --- COMPONENTS ---
+        const Scanlines = () => <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden h-full w-full opacity-10" style={{ background: 'linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06))', backgroundSize: '100% 2px, 3px 100%' }} />;
+
+        const StatBar = ({ icon: Icon, value, max = 10, color }) => (
+            <div className="flex items-center gap-2 text-xs">
+                <Icon size={14} className={color} />
+                <div className="flex-grow h-2 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+                    <div className={`h-full ${color.replace('text', 'bg')} transition-all duration-500`} style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
+                </div>
+                <span className="w-6 text-right font-bold">{value}</span>
+            </div>
+        );
+
+        const ResourceIcon = ({ type, count }) => {
+            let Icon = Icons.Info;
+            let color = "text-white";
+            if (type === 'eau') { Icon = Icons.Droplets; color = "text-blue-400"; }
+            if (type === 'nourriture') { Icon = Icons.Utensils; color = "text-orange-400"; }
+            if (type === 'medicament') { Icon = Icons.Pill; color = "text-red-400"; }
+            return (
+                <div className={`flex flex-col items-center p-2 bg-gray-900 border border-gray-700 rounded ${count === 0 ? 'opacity-30 grayscale' : ''}`}>
+                    <Icon size={16} className={`mb-1 ${color}`} />
+                    <span className="text-xs font-bold">{count}</span>
+                </div>
+            );
+        };
+
+        // --- DATA ---
+        const LEVELS = {
+            1: { year: 3088, title: "Le Chaos : Conséquences", theme: "text-green-400 bg-black", intro: "3088. La réalité est brisée. Stabilisez la zone en collectant des données. Attention : chaque interaction coûte de l'énergie mentale." },
+            2: { year: 2030, title: "La Guerre : Terre Brûlée", theme: "text-orange-400 bg-gray-900", intro: "2030. La guerre civile ravage le continent. La survie est brutale. Vos choix ici résonneront dans le futur." },
+            3: { year: 2019, title: "L'Avant-Guerre : Point de Rupture", theme: "text-blue-500 bg-slate-900", intro: "2019. Le calme avant la tempête. Les secrets et les choix intimes préparent le terrain pour le désastre à venir." },
+            4: { year: "Paradoxe", title: "Le Miroir Brisé", theme: "text-purple-400 bg-gray-950", intro: "Ce monde est la somme de vos équations morales. Observez les cicatrices laissées par votre courage ou votre lâcheté." }
+        };
+
+        const CHARACTERS = {
+            1: [
+                { id: 'azel', name: 'Azel', role: 'Data-Archéologue', dob: "3063.05.12", job: "Archiviste", keyFact: "A vu le Code Source", element: "Néon", baseHealth: 6, baseForce: 4, baseMental: 8, inventory: { eau: 2, nourriture: 1, medicament: 2 }, age: 25, motivation: "Sauver le savoir" },
+                { id: 'zypher', name: 'Zypher', role: 'Traqueur', dob: "3058.11.02", job: "Mercenaire", keyFact: "Seul survivant S9", element: "Vide", baseHealth: 9, baseForce: 8, baseMental: 5, inventory: { eau: 1, nourriture: 2, medicament: 0 }, age: 30, motivation: "Profit" },
+                { id: 'axium', name: 'Axium', role: 'Synthétique', dob: "2989.01.01", job: "Maintenance", keyFact: "Mémoire intacte", element: "Silicium", baseHealth: 8, baseForce: 6, baseMental: 10, inventory: { eau: 0, nourriture: 0, medicament: 4 }, age: 99, motivation: "Réparer" }
+            ],
+            2: [
+                { id: 'thalen', name: 'Thalen', role: 'Soldat', dob: "2003", job: "Sergent", keyFact: "Unité perdue", baseHealth: 10, baseForce: 9, baseMental: 4, inventory: { eau: 1, nourriture: 1, medicament: 1 }, age: 27, motivation: "Mission" },
+                { id: 'noreth', name: 'Noreth', role: 'Logisticien', dob: "1985", job: "Intendant", keyFact: "Vendu des secrets", baseHealth: 5, baseForce: 3, baseMental: 7, inventory: { eau: 4, nourriture: 4, medicament: 0 }, age: 45, motivation: "Pouvoir" },
+                { id: 'liora', name: 'Liora', role: 'Médecin', dob: "2004", job: "ONG", keyFact: "Soigné un ennemi", baseHealth: 6, baseForce: 4, baseMental: 6, inventory: { eau: 2, nourriture: 1, medicament: 5 }, age: 26, motivation: "Aider" }
+            ],
+            3: [
+                { id: 'elira', name: 'Elira', role: 'Activiste', dob: "1998", job: "Étudiante", keyFact: "Manifestante", baseHealth: 7, baseForce: 4, baseMental: 9, inventory: { eau: 5, nourriture: 5, medicament: 0 }, age: 21, motivation: "Changer monde" },
+                { id: 'tyren', name: 'Tyren', role: 'Ouvrier', dob: "1985", job: "Chef chantier", keyFact: "Dettes", baseHealth: 9, baseForce: 8, baseMental: 5, inventory: { eau: 2, nourriture: 2, medicament: 0 }, age: 34, motivation: "Famille" },
+                { id: 'aris', name: 'Aris', role: 'Journaliste', dob: "1994", job: "Reporter", keyFact: "Preuves", baseHealth: 7, baseForce: 5, baseMental: 7, inventory: { eau: 3, nourriture: 3, medicament: 1 }, age: 25, motivation: "Vérité" }
+            ],
+            4: []
+        };
+
+        // --- MISSIONS ---
+        const MISSION_DB = {
+            1: [ // 3088
+                { t: "Fleur de Cristal", txt: "Une immense structure cristalline émerge du sol radioactif. Elle émet une fréquence basse qui semble apaiser votre esprit, mais votre compteur Geiger s'affole à proximité.", c1: { txt: "S'approcher pour méditer", eff: { resource: [{type:'mental', value:2}, {type:'sante', value:-1}] } }, c2: { txt: "Briser un fragment", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Cadavre Temporel", txt: "Vous découvrez le corps d'un soldat portant un uniforme de 2030, parfaitement conservé dans une bulle de stase. Il tient une lettre froissée.", c1: { txt: "Lire la lettre", eff: { stat: {type:'loyaute', value:4} } }, c2: { txt: "Fouiller ses poches", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "L'Observateur", txt: "Une entité composée de multiples yeux flottants vous barre la route. Elle projette des images de votre passé directement dans votre cerveau.", c1: { txt: "Partager un souvenir", eff: { resource: [{type:'mental', value:-2}], stat: {type:'moralite', value:5} } }, c2: { txt: "Attaquer l'entité", eff: { resource: [{type:'force', value:-2}] } } },
+                { t: "Brume Acide", txt: "Un brouillard vert et corrosif descend rapidement des montagnes. Votre combinaison commence à siffler sous l'effet de l'acide.", c1: { txt: "Courir à travers", eff: { resource: [{type:'sante', value:-2}] } }, c2: { txt: "Attendre à l'abri", eff: { resource: [{type:'eau', value:-1}] } } },
+                { t: "Hologramme", txt: "Un vieux projecteur publicitaire tourne en boucle, montrant une famille heureuse en 2019. Le contraste avec les ruines est insoutenable.", c1: { txt: "Regarder avec nostalgie", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "Détruire la machine", eff: { stat: {type:'courage', value:3} } } },
+                { t: "Robot Errant", txt: "Un droïde de maintenance nettoie inlassablement les mêmes gravats depuis des siècles. Il semble coincé dans une boucle logique.", c1: { txt: "Tenter de réparer", eff: { stat: {type:'moralite', value:5} } }, c2: { txt: "Le désactiver", eff: { resource: [{type:'force', value:2}] } } },
+                { t: "L'Echo", txt: "Vous entrez dans une vallée où votre propre voix vous répond, mais elle prononce des mots que vous n'avez jamais dits, révélant vos peurs.", c1: { txt: "Discuter avec l'écho", eff: { resource: [{type:'mental', value:-3}] } }, c2: { txt: "Ignorer et avancer", eff: { stat: {type:'courage', value:4} } } },
+                { t: "L'Ermite", txt: "Un survivant vit ici, maintenu en vie par des machines grossières. Il vous demande de l'eau en échange d'un vieux module médical.", c1: { txt: "Échanger de l'eau", eff: { resource: [{type:'eau', value:-1}], resource2: [{type:'medicament', value:2}] } }, c2: { txt: "Voler le module", eff: { resource: [{type:'force', value:2}], stat: {type:'moralite', value:-5} } } },
+                { t: "Arbre de Données", txt: "Un arbre dont les racines sont des câbles à fibre optique pulse d'une lumière bleue. Il contient peut-être des archives perdues.", c1: { txt: "Se connecter", eff: { resource: [{type:'mental', value:-1}], stat: {type:'loyaute', value:3} } }, c2: { txt: "Ne pas prendre de risque", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Faune Glitchée", txt: "Un cerf passe devant vous, mais sa texture clignote comme un bug informatique. Il semble souffrir de son existence instable.", c1: { txt: "Abréger ses souffrances", eff: { stat: {type:'moralite', value:4} } }, c2: { txt: "L'étudier à distance", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Serveur IA", txt: "Un énorme serveur bourdonne dans une cave inondée. Il surchauffe dangereusement, menaçant d'exploser.", c1: { txt: "Utiliser votre eau", eff: { resource: [{type:'eau', value:-1}], stat: {type:'loyaute', value:6} } }, c2: { txt: "Piller les composants", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Piège Gravité", txt: "Une anomalie locale a inversé la gravité. Des rochers flottent vers le ciel. Le chemin est périlleux.", c1: { txt: "S'ancrer au sol", eff: { resource: [{type:'force', value:-2}] } }, c2: { txt: "Se laisser flotter", eff: { resource: [{type:'sante', value:-1}] } } },
+                { t: "Zone Silence", txt: "Vous pénétrez dans un dôme invisible où aucun son ne peut exister. C'est le silence absolu, reposant mais terrifiant.", c1: { txt: "Profiter du repos", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Fuir l'isolement", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Champignons", txt: "Des champignons géants luminescents bloquent le passage. Ils dégagent une odeur sucrée tentante.", c1: { txt: "Manger un morceau", eff: { resource: [{type:'nourriture', value:2}, {type:'sante', value:-1}] } }, c2: { txt: "Ne pas toucher", eff: { resource: [{type:'nourriture', value:-1}] } } },
+                { t: "Pluie Cendres", txt: "Le ciel devient noir. Une pluie de cendres radioactives commence à tomber.", c1: { txt: "Chercher un abri", eff: { resource: [{type:'nourriture', value:-1}] } }, c2: { txt: "Courir sous la pluie", eff: { resource: [{type:'sante', value:-2}] } } },
+                { t: "Larme Temps", txt: "Une goutte d'eau est figée dans l'air, immobile. C'est une micro-fracture temporelle.", c1: { txt: "La toucher du doigt", eff: { resource: [{type:'mental', value:-2}] } }, c2: { txt: "La capturer", eff: { resource: [{type:'eau', value:1}] } } },
+                { t: "Gardien", txt: "Un ancien automate de combat garde un pont. Il demande un mot de passe oublié depuis des siècles.", c1: { txt: "Négocier", eff: { stat: {type:'loyaute', value:4} } }, c2: { txt: "Forcer le passage", eff: { resource: [{type:'force', value:-2}] } } },
+                { t: "Signal Radio", txt: "Votre équipement capte une fréquence diffusant de la musique jazz des années 2020 en boucle.", c1: { txt: "Écouter la musique", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Éteindre", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Livre Ancien", txt: "Vous trouvez un manuel de survie datant de la guerre de 2030, à moitié brûlé.", c1: { txt: "Le lire pour apprendre", eff: { resource: [{type:'force', value:2}] } }, c2: { txt: "Le brûler (chaleur)", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Ombre", txt: "Votre ombre ne suit plus vos mouvements. Elle semble avoir sa propre volonté et vous observe.", c1: { txt: "Tenter de lui parler", eff: { resource: [{type:'mental', value:-3}] } }, c2: { txt: "Fuir paniqué", eff: { stat: {type:'courage', value:3} } } },
+                { t: "Source Chaude", txt: "Une source d'eau bouillante jaillit. Elle est légèrement radioactive mais chaude.", c1: { txt: "Prendre un bain risqué", eff: { resource: [{type:'sante', value:-2}, {type:'mental', value:3}] } }, c2: { txt: "Ignorer", eff: {} } },
+                { t: "Drone Crashé", txt: "Un drone militaire gît au sol. Ses batteries sont encore pleines.", c1: { txt: "Réparer ses circuits", eff: { resource: [{type:'force', value:-1}], stat: {type:'loyaute', value:5} } }, c2: { txt: "Récupérer batteries", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Mur Écrans", txt: "Un mur entier de vieux écrans s'allume à votre passage. Des milliers d'yeux numériques vous fixent.", c1: { txt: "Soutenir leur regard", eff: { resource: [{type:'mental', value:-1}] } }, c2: { txt: "Briser les écrans", eff: { stat: {type:'courage', value:4} } } },
+                { t: "Fleur Méca", txt: "Une fleur entièrement faite de petits rouages d'horlogerie pousse dans le métal.", c1: { txt: "La cueillir", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "La laisser vivre", eff: { stat: {type:'moralite', value:3} } } },
+                { t: "Le Vide", txt: "Un trou noir miniature flotte à quelques centimètres du sol, absorbant la lumière.", c1: { txt: "Jeter un objet dedans", eff: { resource: [{type:'nourriture', value:-1}] } }, c2: { txt: "Sauter par-dessus", eff: { stat: {type:'courage', value:6} } } },
+                { t: "Souvenir", txt: "Vous trouvez une photo plastifiée d'une famille en 2019, souriante devant une maison intacte.", c1: { txt: "La garder", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "La jeter", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Portail", txt: "Une porte se dresse seule au milieu de nulle part. On entend des voix derrière.", c1: { txt: "Ouvrir la porte", eff: { resource: [{type:'force', value:-2}] } }, c2: { txt: "Contourner", eff: {} } },
+                { t: "Chuchotements", txt: "Le vent porte des voix qui semblent connaître votre nom.", c1: { txt: "Tendre l'oreille", eff: { resource: [{type:'mental', value:-2}] } }, c2: { txt: "Se boucher les oreilles", eff: {} } },
+                { t: "Monolithe", txt: "Une pierre noire et lisse pulse d'une énergie inconnue.", c1: { txt: "Toucher la surface", eff: { resource: [{type:'sante', value:-2}] } }, c2: { txt: "Prier devant", eff: { resource: [{type:'mental', value:2}] } } },
+                { t: "Limite Zone", txt: "Vous atteignez une zone où la réalité devient floue et instable.", c1: { txt: "Faire demi-tour", eff: { resource: [{type:'sante', value:1}] } }, c2: { txt: "Observer", eff: { stat: {type:'courage', value:3} } } }
+            ],
+            2: [ // 2030
+                { t: "Sniper", txt: "Un tir claque et une balle ricoche près de votre tête. Un sniper vous a repéré.", c1: { txt: "Attendre la nuit", eff: { resource: [{type:'eau', value:-1}] } }, c2: { txt: "Courir vers l'abri", eff: { resource: [{type:'sante', value:-2}], stat: {type:'courage', value:6} } } },
+                { t: "Pillage", txt: "Vous trouvez une pharmacie en ruine. Il reste peut-être des médicaments sous les décombres.", c1: { txt: "Fouiller les gravats", eff: { resource: [{type:'force', value:-1}, {type:'medicament', value:2}] } }, c2: { txt: "Laisser pour civils", eff: { stat: {type:'moralite', value:5} } } },
+                { t: "Propagande", txt: "Des hauts-parleurs diffusent des messages de propagande militaire en boucle.", c1: { txt: "Couper les câbles", eff: { stat: {type:'courage', value:3} } }, c2: { txt: "Écouter", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Enfant Soldat", txt: "Un enfant soldat vous braque avec une arme trop grande pour lui. Il tremble.", c1: { txt: "Tirer le premier", eff: { stat: {type:'moralite', value:-5} } }, c2: { txt: "Donner des vivres", eff: { resource: [{type:'nourriture', value:-1}], stat: {type:'moralite', value:8} } } },
+                { t: "Convoi", txt: "Un camion de ravitaillement est embourbé. Les soldats semblent épuisés.", c1: { txt: "Aider à pousser", eff: { resource: [{type:'force', value:-2}], stat: {type:'loyaute', value:5} } }, c2: { txt: "Voler une caisse", eff: { resource: [{type:'nourriture', value:2}], stat: {type:'loyaute', value:-5} } } },
+                { t: "Couvre-feu", txt: "Une patrouille approche. C'est l'heure du couvre-feu strict.", c1: { txt: "Se cacher", eff: { resource: [{type:'eau', value:-1}] } }, c2: { txt: "Attaquer", eff: { resource: [{type:'sante', value:-2}], stat: {type:'courage', value:5} } } },
+                { t: "Mines", txt: "Vous entendez un déclic sous votre botte. Vous avez marché sur une mine.", c1: { txt: "Tenter de désamorcer", eff: { resource: [{type:'mental', value:-2}], stat: {type:'courage', value:7} } }, c2: { txt: "Sauter sur le côté", eff: { resource: [{type:'sante', value:-3}] } } },
+                { t: "Réfugiés", txt: "Un groupe de réfugiés vous arrête. Ils ont un blessé grave.", c1: { txt: "Donner un kit", eff: { resource: [{type:'medicament', value:-1}], stat: {type:'moralite', value:6} } }, c2: { txt: "Refuser et partir", eff: { stat: {type:'loyaute', value:-3} } } },
+                { t: "Parachutage", txt: "Une caisse de ravitaillement vient d'être parachutée non loin.", c1: { txt: "Courir pour la prendre", eff: { resource: [{type:'force', value:-1}, {type:'nourriture', value:2}] } }, c2: { txt: "Observer", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Espion", txt: "Vous capturez un espion ennemi blessé.", c1: { txt: "L'exécuter", eff: { stat: {type:'courage', value:3}, stat2: {type:'moralite', value:-3} } }, c2: { txt: "Le soigner", eff: { resource: [{type:'medicament', value:-1}], stat: {type:'moralite', value:5} } } },
+                { t: "Pont Détruit", txt: "Le pont est détruit. La rivière est rapide et glaciale.", c1: { txt: "Traverser à la nage", eff: { resource: [{type:'sante', value:-1}] } }, c2: { txt: "Chercher un détour", eff: { resource: [{type:'eau', value:-2}] } } },
+                { t: "Bunker", txt: "Vous trouvez un bunker scellé. On entend des voix étouffées à l'intérieur.", c1: { txt: "Forcer l'ouverture", eff: { stat: {type:'courage', value:4} } }, c2: { txt: "Ignorer", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Marché Noir", txt: "Un marchand vend de l'eau à prix d'or contre des armes.", c1: { txt: "Échanger une arme", eff: { resource: [{type:'force', value:-1}], resource2: [{type:'eau', value:3}] } }, c2: { txt: "Le braquer", eff: { resource: [{type:'sante', value:-2}], resource2: [{type:'eau', value:5}] } } },
+                { t: "Chien Guerre", txt: "Un chien militaire blessé gémit au bord de la route.", c1: { txt: "L'achever", eff: { resource: [{type:'mental', value:-1}] } }, c2: { txt: "Le soigner", eff: { resource: [{type:'nourriture', value:-1}], stat: {type:'moralite', value:4} } } },
+                { t: "Radio", txt: "Votre radio capte un message de détresse codé.", c1: { txt: "Tenter de décrypter", eff: { resource: [{type:'mental', value:-1}], stat: {type:'loyaute', value:3} } }, c2: { txt: "Changer de fréquence", eff: {} } },
+                { t: "Duel", txt: "Un soldat ennemi jette son fusil et sort un couteau pour un duel d'honneur.", c1: { txt: "Accepter le duel", eff: { resource: [{type:'sante', value:-2}], stat: {type:'courage', value:8} } }, c2: { txt: "L'abattre au fusil", eff: { stat: {type:'courage', value:-2} } } },
+                { t: "Pluie Acide", txt: "Les bombardements ont rendu la pluie acide.", c1: { txt: "Chercher un abri", eff: { resource: [{type:'eau', value:-1}] } }, c2: { txt: "Avancer", eff: { resource: [{type:'sante', value:-1}] } } },
+                { t: "Lettre", txt: "Vous trouvez une lettre d'adieu non envoyée sur un cadavre.", c1: { txt: "La lire", eff: { resource: [{type:'mental', value:-1}] } }, c2: { txt: "La jeter", eff: {} } },
+                { t: "Traître", txt: "Vous surprenez un allié en train de voler des vivres.", c1: { txt: "Le dénoncer", eff: { stat: {type:'loyaute', value:5} } }, c2: { txt: "Lui pardonner", eff: { resource: [{type:'nourriture', value:-2}], stat: {type:'moralite', value:5} } } },
+                { t: "Irradiation", txt: "Votre compteur Geiger s'affole. La zone est irradiée.", c1: { txt: "Traverser en courant", eff: { resource: [{type:'sante', value:-3}] } }, c2: { txt: "Faire un détour", eff: { resource: [{type:'eau', value:-2}] } } },
+                { t: "Prisonniers", txt: "Un convoi de prisonniers passe sans protection lourde.", c1: { txt: "Attaquer", eff: { resource: [{type:'force', value:-2}], stat: {type:'courage', value:6} } }, c2: { txt: "Rester caché", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Général", txt: "Vous croisez un général ennemi isolé et sans arme.", c1: { txt: "Le capturer", eff: { resource: [{type:'sante', value:-2}], stat: {type:'loyaute', value:8} } }, c2: { txt: "L'exécuter", eff: { resource: [{type:'force', value:2}] } } },
+                { t: "Famine", txt: "Un village entier meurt de faim.", c1: { txt: "Donner tout", eff: { resource: [{type:'nourriture', value:-3}], stat: {type:'moralite', value:10} } }, c2: { txt: "Garder", eff: { stat: {type:'moralite', value:-5} } } },
+                { t: "Froid", txt: "La température chute brutalement la nuit.", c1: { txt: "Brûler équipement", eff: { resource: [{type:'force', value:-1}] } }, c2: { txt: "Endurer le froid", eff: { resource: [{type:'sante', value:-1}] } } },
+                { t: "Drone", txt: "Un drone de combat vous survole à basse altitude.", c1: { txt: "Rester immobile", eff: { resource: [{type:'mental', value:-1}] } }, c2: { txt: "Tirer dessus", eff: { stat: {type:'courage', value:4} } } },
+                { t: "Orphelinat", txt: "Un orphelinat a été bombardé. On entend des cris.", c1: { txt: "Aider à déblayer", eff: { resource: [{type:'force', value:-2}], stat: {type:'moralite', value:6} } }, c2: { txt: "Partir", eff: { resource: [{type:'mental', value:-3}] } } },
+                { t: "Eau Sale", txt: "Vous n'avez plus d'eau. Il ne reste qu'une flaque boueuse.", c1: { txt: "La boire", eff: { resource: [{type:'eau', value:2}, {type:'sante', value:-2}] } }, c2: { txt: "Rester assoiffé", eff: { resource: [{type:'eau', value:-1}] } } },
+                { t: "Docteur", txt: "Vous trouvez un médecin qui soigne l'ennemi.", c1: { txt: "Le protéger", eff: { stat: {type:'loyaute', value:5} } }, c2: { txt: "Le forcer à aider", eff: { resource: [{type:'sante', value:2}], stat: {type:'moralite', value:-4} } } },
+                { t: "Victoire ?", txt: "Votre camp a gagné une bataille ici, mais le carnage est total.", c1: { txt: "Célébrer", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Piller les morts", eff: { stat: {type:'moralite', value:-4}, resource: [{type:'force', value:2}] } } },
+                { t: "Front", txt: "Vous arrivez sur la ligne de front active.", c1: { txt: "Charger", eff: { stat: {type:'courage', value:5} } }, c2: { txt: "Infiltration", eff: { resource: [{type:'force', value:1}] } } }
+            ],
+            3: [ // 2019
+                { t: "Manifestation", txt: "La police charge violemment une foule d'étudiants pacifiques.", c1: { txt: "Rejoindre", eff: { stat: {type:'courage', value:5}, resource: [{type:'sante', value:-1}] } }, c2: { txt: "Fuir", eff: { resource: [{type:'force', value:-1}] } } },
+                { t: "Le SDF", txt: "Un sans-abri que vous croisez souvent est inanimé sur le trottoir.", c1: { txt: "Appeler secours", eff: { resource: [{type:'force', value:-2}], stat: {type:'moralite', value:6} } }, c2: { txt: "L'ignorer", eff: { stat: {type:'moralite', value:-2} } } },
+                { t: "Fake News", txt: "Votre frère partage des théories du complot dangereuses en ligne.", c1: { txt: "Le confronter", eff: { resource: [{type:'mental', value:-1}] } }, c2: { txt: "L'ignorer", eff: { stat: {type:'loyaute', value:3} } } },
+                { t: "Supermarché", txt: "Une rumeur de pénurie provoque une bagarre pour de l'eau.", c1: { txt: "Prendre un pack", eff: { resource: [{type:'eau', value:2}] } }, c2: { txt: "Partir", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Vote", txt: "Des militants bloquent l'entrée du bureau de vote de votre quartier.", c1: { txt: "Forcer le barrage", eff: { resource: [{type:'sante', value:-1}], stat: {type:'courage', value:6} } }, c2: { txt: "Documenter", eff: { stat: {type:'loyaute', value:4} } } },
+                { t: "Secret", txt: "Vous trouvez une lettre compromettante oubliée par votre patron.", c1: { txt: "Le faire chanter", eff: { resource: [{type:'nourriture', value:3}], stat: {type:'moralite', value:-6} } }, c2: { txt: "La détruire", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Diner", txt: "Le repas de famille tourne au débat politique violent.", c1: { txt: "Défendre vos idées", eff: { resource: [{type:'mental', value:-1}], stat: {type:'courage', value:3} } }, c2: { txt: "Se taire", eff: { resource: [{type:'nourriture', value:1}] } } },
+                { t: "Voisin", txt: "Votre voisin stocke des barils d'essence suspects dans son garage.", c1: { txt: "Appeler la police", eff: { stat: {type:'loyaute', value:5} } }, c2: { txt: "Lui en parler", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Panne", txt: "Coupure de courant générale. Le quartier plonge dans le chaos.", c1: { txt: "Organiser une ronde", eff: { stat: {type:'courage', value:5} } }, c2: { txt: "Se barricader", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Influenceur", txt: "Une star du web incite à la haine contre une minorité.", c1: { txt: "Signaler", eff: { stat: {type:'moralite', value:4} } }, c2: { txt: "Ignorer", eff: { stat: {type:'moralite', value:-2} } } },
+                { t: "Usine", txt: "L'usine locale rejette des fumées noires la nuit en secret.", c1: { txt: "Prendre photos", eff: { stat: {type:'courage', value:5} } }, c2: { txt: "Garder silence", eff: { resource: [{type:'nourriture', value:1}] } } },
+                { t: "Armes", txt: "Des enfants trouvent une arme abandonnée dans un parc.", c1: { txt: "Appeler la police", eff: { stat: {type:'loyaute', value:5} } }, c2: { txt: "Enquêter", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Chien", txt: "Un chien errant famélique vous suit.", c1: { txt: "Le nourrir", eff: { resource: [{type:'nourriture', value:-1}], stat: {type:'moralite', value:5} } }, c2: { txt: "Le chasser", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Feu", txt: "Un départ de feu suspect dans la forêt voisine.", c1: { txt: "Tenter d'éteindre", eff: { resource: [{type:'sante', value:-2}] } }, c2: { txt: "Appeler pompiers", eff: { stat: {type:'loyaute', value:4} } } },
+                { t: "Bunker", txt: "Votre oncle construit un abri illégal dans son jardin.", c1: { txt: "L'aider", eff: { resource: [{type:'force', value:1}], stat: {type:'loyaute', value:4} } }, c2: { txt: "Le dénoncer", eff: { stat: {type:'loyaute', value:-3}, stat2: {type:'moralite', value:4} } } },
+                { t: "Grève", txt: "Des grévistes bloquent la route principale.", c1: { txt: "Les soutenir", eff: { stat: {type:'loyaute', value:4} } }, c2: { txt: "Forcer le passage", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Contrôle", txt: "La police contrôle violemment un jeune sans raison.", c1: { txt: "Intervenir", eff: { resource: [{type:'sante', value:-1}] } }, c2: { txt: "Filmer", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Vol", txt: "Vous voyez un vol à l'étalage d'une mère de famille.", c1: { txt: "L'arrêter", eff: { resource: [{type:'force', value:-1}], stat: {type:'loyaute', value:3} } }, c2: { txt: "Payer pour elle", eff: { resource: [{type:'nourriture', value:-1}], stat: {type:'moralite', value:6} } } },
+                { t: "Internet", txt: "Une vague de harcèlement cible un ami en ligne.", c1: { txt: "Le défendre", eff: { stat: {type:'courage', value:4} } }, c2: { txt: "Se déconnecter", eff: { resource: [{type:'mental', value:2}] } } },
+                { t: "Presse", txt: "Un journaliste vous pose des questions sur votre entreprise.", c1: { txt: "Dire la vérité", eff: { stat: {type:'moralite', value:4} } }, c2: { txt: "Mentir", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Banque", txt: "C'est la panique, tout le monde veut retirer son argent.", c1: { txt: "Retirer tout", eff: { resource: [{type:'nourriture', value:2}] } }, c2: { txt: "Calmer les gens", eff: { stat: {type:'loyaute', value:5} } } },
+                { t: "Hôpital", txt: "Les urgences sont saturées. Le personnel est à bout.", c1: { txt: "Aider", eff: { resource: [{type:'force', value:-1}], stat: {type:'moralite', value:5} } }, c2: { txt: "Partir", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Politique", txt: "Un politicien tient un discours ouvertement haineux.", c1: { txt: "Le huer", eff: { stat: {type:'courage', value:4} } }, c2: { txt: "Écouter", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Caméras", txt: "De nouvelles caméras sont installées partout.", c1: { txt: "Les saboter", eff: { stat: {type:'courage', value:5} } }, c2: { txt: "Accepter", eff: { stat: {type:'loyaute', value:3} } } },
+                { t: "Canicule", txt: "Une vague de chaleur anormale frappe la ville.", c1: { txt: "Partager son eau", eff: { resource: [{type:'eau', value:-1}], stat: {type:'moralite', value:5} } }, c2: { txt: "S'enfermer", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Rumeur", txt: "On parle d'une guerre imminente.", c1: { txt: "Préparer un sac", eff: { resource: [{type:'nourriture', value:1}] } }, c2: { txt: "Nier le danger", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Fête", txt: "Vos voisins font une fête très bruyante.", c1: { txt: "Les rejoindre", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Appeler police", eff: { stat: {type:'loyaute', value:2} } } },
+                { t: "Travail", txt: "On vous donne un ordre immoral au travail.", c1: { txt: "Refuser", eff: { resource: [{type:'nourriture', value:-2}], stat: {type:'moralite', value:6} } }, c2: { txt: "Obéir", eff: { resource: [{type:'nourriture', value:2}] } } },
+                { t: "Valise", txt: "Une valise est laissée seule dans le métro.", c1: { txt: "L'ouvrir", eff: { resource: [{type:'mental', value:-1}] } }, c2: { txt: "Alerter sécurité", eff: { stat: {type:'loyaute', value:4} } } },
+                { t: "Soleil", txt: "Le soleil se couche, rouge sang.", c1: { txt: "Admirer", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "Angoisse", eff: { resource: [{type:'mental', value:-1}] } } }
+            ],
+            4: [ // Paradox
+                { t: "Monument", txt: "Une statue à votre effigie se dresse, mais elle est défigurée.", c1: { txt: "La détruire", eff: { stat: {type:'courage', value:5} } }, c2: { txt: "Pleurer", eff: { resource: [{type:'mental', value:-2}] } } },
+                { t: "Ruine", txt: "Vous retrouvez votre ancienne maison en ruine.", c1: { txt: "Chercher", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "Fuir", eff: { resource: [{type:'sante', value:-1}] } } },
+                { t: "Enfant", txt: "Un enfant joue à la guerre avec un vrai masque à gaz.", c1: { txt: "Lui parler", eff: { stat: {type:'moralite', value:5} } }, c2: { txt: "Ignorer", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Archives", txt: "Un journal explique vos échecs passés.", c1: { txt: "Le brûler", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Le lire", eff: { resource: [{type:'mental', value:-2}] } } },
+                { t: "Marché", txt: "Des fantômes vendent des souvenirs.", c1: { txt: "Vendre votre âme", eff: { resource: [{type:'mental', value:-2}], resource2: [{type:'eau', value:2}] } }, c2: { txt: "Voler", eff: { resource: [{type:'force', value:2}] } } },
+                { t: "Arbre Fer", txt: "Un arbre métallique pousse sur des cendres.", c1: { txt: "L'admirer", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "Le couper", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Faille", txt: "Une déchirure montre une vie alternative.", c1: { txt: "Regarder", eff: { resource: [{type:'mental', value:-3}] } }, c2: { txt: "Fermer les yeux", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Dictateur", txt: "Une affiche montre un tyran familier.", c1: { txt: "Arracher", eff: { stat: {type:'courage', value:4} } }, c2: { txt: "Se soumettre", eff: { resource: [{type:'force', value:-1}] } } },
+                { t: "Rivière", txt: "L'eau de la rivière est devenue du sang.", c1: { txt: "Filtrer", eff: { resource: [{type:'sante', value:-1}], resource2: [{type:'eau', value:1}] } }, c2: { txt: "Partir", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Tribunal", txt: "Des juges sans visage vous accusent.", c1: { txt: "Plaider coupable", eff: { resource: [{type:'mental', value:-2}] } }, c2: { txt: "Fuir", eff: { resource: [{type:'force', value:1}] } } },
+                { t: "Ciel Vert", txt: "Le ciel est d'un vert toxique.", c1: { txt: "Respirer", eff: { resource: [{type:'sante', value:-2}] } }, c2: { txt: "Mettre un masque", eff: { resource: [{type:'force', value:-1}] } } },
+                { t: "Ville", txt: "La ville est engloutie sous les eaux.", c1: { txt: "Plonger", eff: { resource: [{type:'force', value:2}] } }, c2: { txt: "Pleurer", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Double", txt: "Vous croisez votre double, heureux.", c1: { txt: "Le tuer", eff: { stat: {type:'moralite', value:-10} } }, c2: { txt: "Lui parler", eff: { resource: [{type:'mental', value:3}] } } },
+                { t: "Machine", txt: "Une machine à voyager dans le temps cassée.", c1: { txt: "Réparer", eff: { resource: [{type:'force', value:-3}] } }, c2: { txt: "La détruire", eff: { resource: [{type:'mental', value:2}] } } },
+                { t: "Désert", txt: "Le sol est vitrifié à perte de vue.", c1: { txt: "Marcher", eff: { resource: [{type:'sante', value:-1}] } }, c2: { txt: "Ramper", eff: { resource: [{type:'eau', value:-1}] } } },
+                { t: "Oublié", txt: "Une personne sans visage vous suit.", c1: { txt: "Lui donner un nom", eff: { stat: {type:'moralite', value:5} } }, c2: { txt: "L'ignorer", eff: {} } },
+                { t: "Musée", txt: "Un musée expose vos objets du quotidien.", c1: { txt: "Voler un objet", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "Respecter", eff: { stat: {type:'loyaute', value:2} } } },
+                { t: "Mur", txt: "Un mur sépare les riches et les pauvres.", c1: { txt: "L'escalader", eff: { stat: {type:'courage', value:5} } }, c2: { txt: "Le détruire", eff: { resource: [{type:'force', value:-2}] } } },
+                { t: "Jardin", txt: "Des fleurs mutantes chantent.", c1: { txt: "En cueillir", eff: { resource: [{type:'sante', value:-1}] } }, c2: { txt: "Les écouter", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Biblio", txt: "Une bibliothèque aux livres blancs.", c1: { txt: "Écrire l'histoire", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Brûler", eff: { resource: [{type:'sante', value:1}] } } },
+                { t: "Glitch", txt: "La réalité se pixelise autour de vous.", c1: { txt: "Toucher", eff: { resource: [{type:'mental', value:-2}] } }, c2: { txt: "Reculer", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Tombe", txt: "Une tombe porte votre nom.", c1: { txt: "L'ouvrir", eff: { resource: [{type:'mental', value:-3}] } }, c2: { txt: "La fleurir", eff: { resource: [{type:'mental', value:2}] } } },
+                { t: "Horloge", txt: "Une horloge tourne à l'envers.", c1: { txt: "La casser", eff: { resource: [{type:'force', value:-1}] } }, c2: { txt: "La regarder", eff: { resource: [{type:'mental', value:-1}] } } },
+                { t: "Repas", txt: "Une table dressée pour personne.", c1: { txt: "Manger", eff: { resource: [{type:'nourriture', value:2}] } }, c2: { txt: "Attendre", eff: { resource: [{type:'mental', value:1}] } } },
+                { t: "Arme", txt: "Un pistolet chargé au sol.", c1: { txt: "Le prendre", eff: { resource: [{type:'force', value:3}] } }, c2: { txt: "Le jeter", eff: { stat: {type:'moralite', value:5} } } },
+                { t: "Voix", txt: "Vous entendez la voix de votre mère.", c1: { txt: "Pleurer", eff: { resource: [{type:'mental', value:2}] } }, c2: { txt: "Chercher", eff: { resource: [{type:'force', value:-2}] } } },
+                { t: "Chat", txt: "Un chat qui semble immortel.", c1: { txt: "Le caresser", eff: { resource: [{type:'mental', value:1}] } }, c2: { txt: "Le suivre", eff: { stat: {type:'courage', value:2} } } },
+                { t: "Pluie", txt: "Il pleut une huile noire.", c1: { txt: "En recueillir", eff: { resource: [{type:'force', value:1}] } }, c2: { txt: "Fuir", eff: {} } },
+                { t: "Étoile", txt: "Une étoile est tombée au sol.", c1: { txt: "Faire un voeu", eff: { resource: [{type:'mental', value:3}] } }, c2: { txt: "La vendre", eff: { resource: [{type:'nourriture', value:5}] } } },
+                { t: "Fin", txt: "Vous atteignez le bout du monde.", c1: { txt: "Sauter", eff: { resource: [{type:'sante', value:-10}] } }, c2: { txt: "Demi-tour", eff: {} } }
+            ]
+        };
+
+        const MAP_SIZE = 20;
+
+        // --- MAIN APP ---
+        function IzarGame() {
+            const [gameState, setGameState] = useState({
+                level: 1, phase: 'intro',
+                stats: { moralite: 0, loyaute: 0, courage: 0 },
+                resources: { sante: 10, force: 5, mental: 10, eau: 0, nourriture: 0, medicament: 0 },
+                character: null, previewCharacter: null,
+                missionsCompleted: 0, history: [], mapSeed: 1, missionZones: [], usedMissionIds: [],
+                gameOver: false, audioEnabled: false
+            });
+
+            const [playerPos, setPlayerPos] = useState({ x: 10, y: 10 });
+            const [activeMission, setActiveMission] = useState(null);
+            
+            // Audio System
+            useAudioSystem(gameState.level, gameState.audioEnabled && !gameState.gameOver && (gameState.phase === 'exploration' || gameState.phase === 'mission'));
+
+            // Helpers
+            const getTileType = (x, y, seed) => {
+                const val = Math.sin(x * 0.5 + seed) * Math.cos(y * 0.5 + seed);
+                if (val > 0.6) return 'mountain';
+                if (val > 0.3) return 'forest';
+                if (val < -0.4) return 'water';
+                if (val < -0.2 && Math.abs(x - 10) < 5) return 'city';
+                return 'plains';
+            };
+
+            const generateZones = (level, seed) => {
+                const zones = [];
+                const used = new Set();
+                const titles = ["Zone Alpha", "Ruines", "Nid", "Interdit", "Faille", "Abîme", "Secteur", "Camp", "Base", "Pont"];
+                let attempts = 0;
+                while (zones.length < 10 && attempts < 1000) {
+                    const x = Math.floor(Math.random() * MAP_SIZE);
+                    const y = Math.floor(Math.random() * MAP_SIZE);
+                    const key = `${x},${y}`;
+                    const tile = getTileType(x, y, seed);
+                    if (tile !== 'water' && !used.has(key)) {
+                        zones.push({ x, y, title: titles[zones.length % titles.length], biome: tile, completed: false });
+                        used.add(key);
+                    }
+                    attempts++;
+                }
+                return zones;
+            };
+
+            useEffect(() => {
+                if (gameState.phase === 'exploration' && gameState.missionZones.length === 0) {
+                    setGameState(p => ({ ...p, missionZones: generateZones(p.level, p.mapSeed) }));
+                }
+            }, [gameState.phase, gameState.level, gameState.mapSeed]);
+
+            const movePlayer = useCallback((dx, dy) => {
+                setPlayerPos(prev => {
+                    const nx = Math.max(0, Math.min(MAP_SIZE - 1, prev.x + dx));
+                    const ny = Math.max(0, Math.min(MAP_SIZE - 1, prev.y + dy));
+                    if (getTileType(nx, ny, gameState.mapSeed) === 'water') return prev;
+
+                    const zoneIndex = gameState.missionZones.findIndex(z => z.x === nx && z.y === ny && !z.completed);
+                    if (zoneIndex !== -1) {
+                        const pool = MISSION_DB[gameState.level] || MISSION_DB[1];
+                        const avail = pool.map((_, i) => i).filter(i => !gameState.usedMissionIds.includes(`${gameState.level}-${i}`));
+                        const idx = avail.length > 0 ? avail[Math.floor(Math.random() * avail.length)] : Math.floor(Math.random() * pool.length);
+                        const data = pool[idx];
+                        
+                        let txt = data.txt;
+                        if (gameState.level === 4) {
+                            if (gameState.stats.moralite < -5) txt = "Air toxique. " + txt;
+                            if (gameState.stats.courage > 5) txt += " Traces héroïques.";
+                        }
+
+                        setActiveMission({ id: `${gameState.level}-${idx}`, location: gameState.missionZones[zoneIndex].biome, title: data.t, text: txt, choices: [data.c1, data.c2] });
+                        setGameState(p => ({ ...p, phase: 'mission' }));
+                    }
+                    return { x: nx, y: ny };
+                });
+            }, [gameState]);
+
+            useEffect(() => {
+                const handler = (e) => {
+                    if (gameState.phase !== 'exploration') return;
+                    if (e.key === 'ArrowUp') movePlayer(0, -1);
+                    if (e.key === 'ArrowDown') movePlayer(0, 1);
+                    if (e.key === 'ArrowLeft') movePlayer(-1, 0);
+                    if (e.key === 'ArrowRight') movePlayer(1, 0);
+                };
+                window.addEventListener('keydown', handler);
+                return () => window.removeEventListener('keydown', handler);
+            }, [movePlayer, gameState.phase]);
+
+            const handleChoice = (c) => {
+                const nextS = { ...gameState.stats };
+                const nextR = { ...gameState.resources };
+                if (c.eff.stat) nextS[c.eff.stat.type] += c.eff.stat.value;
+                if (c.eff.stat2) nextS[c.eff.stat2.type] += c.eff.stat2.value;
+                if (c.eff.resource) c.eff.resource.forEach(r => nextR[r.type] += r.value);
+                if (c.eff.resource2) c.eff.resource2.forEach(r => nextR[r.type] += r.value);
+
+                ['sante','force','mental'].forEach(k => { if (nextR[k] > 10) nextR[k] = 10; });
+                
+                if (nextR.sante <= 0 || nextR.mental <= 0) {
+                    setGameState(p => ({...p, resources: nextR, gameOver: true, gameOverReason: nextR.sante <= 0 ? "Mort" : "Folie"}));
+                    return;
+                }
+
+                const nextZones = gameState.missionZones.map(z => z.title === activeMission.title ? { ...z, completed: true } : z);
+                const count = gameState.missionsCompleted + 1;
+                
+                setGameState(p => ({
+                    ...p, stats: nextS, resources: nextR, missionZones: nextZones, missionsCompleted: count,
+                    usedMissionIds: [...p.usedMissionIds, activeMission.id],
+                    phase: count >= 10 ? (p.level === 4 ? 'paradox_choice' : 'summary') : 'exploration'
+                }));
+                setActiveMission(null);
+            };
+
+            const getTileColor = (t, l) => {
+                if (l===4) return t==='water' ? (gameState.stats.moralite<0?'bg-purple-900':'bg-cyan-900') : t==='forest'?'bg-amber-900': t==='city'?'bg-red-900':'bg-stone-800';
+                if (l===1) return t==='water' ? 'bg-fuchsia-900' : t==='forest'?'bg-green-900 border-green-500': t==='city'?'bg-gray-900 border-purple-500':'bg-black';
+                if (l===2) return t==='water' ? 'bg-slate-800' : t==='forest'?'bg-orange-900': t==='city'?'bg-red-900':'bg-stone-800';
+                return t==='water' ? 'bg-blue-500' : t==='forest'?'bg-green-600': t==='city'?'bg-slate-400':'bg-stone-300';
+            };
+
+            const startGame = (char) => {
+                let bonus = {s:0, f:0, m:0};
+                if (gameState.level > 1) {
+                    bonus.m = gameState.stats.moralite > 0 ? 1 : -1;
+                    bonus.f = gameState.stats.courage > 0 ? 1 : -1;
+                    bonus.s = gameState.stats.loyaute > 0 ? 1 : -1;
+                }
+                setGameState(p => ({
+                    ...p, character: char, previewCharacter: null, phase: 'exploration', audioEnabled: true,
+                    resources: {
+                        ...p.resources,
+                        sante: Math.min(10, Math.max(1, char.baseHealth + bonus.s)),
+                        force: Math.min(10, Math.max(1, char.baseForce + bonus.f)),
+                        mental: Math.min(10, Math.max(1, char.baseMental + bonus.m)),
+                        eau: char.inventory.eau, nourriture: char.inventory.nourriture, medicament: char.inventory.medicament
+                    }
+                }));
+            };
+
+            // RENDERERS
+            if (gameState.phase === 'intro') {
+                const info = LEVELS[gameState.level];
+                return (
+                    <div className={`min-h-screen flex flex-col items-center justify-center p-8 font-mono ${info.theme} relative overflow-hidden`}>
+                        <Scanlines />
+                        <div className="max-w-2xl text-center space-y-8 z-10 animate-fade-in-up bg-black/70 p-10 rounded-xl border border-current shadow-2xl">
+                            <h1 className="text-6xl font-bold tracking-tighter mb-4 glitch-text">{info.year}</h1>
+                            <h2 className="text-2xl uppercase tracking-widest border-b-2 border-current pb-2 inline-block">{info.title}</h2>
+                            <p className="text-lg leading-relaxed text-justify border-l-4 border-current pl-6 py-4 italic opacity-90">{info.intro}</p>
+                            <button onClick={() => setGameState(p => ({...p, phase: 'char_select'}))} className="px-8 py-3 bg-white text-black hover:scale-105 transition-transform uppercase font-bold mt-8">Initialiser Séquence</button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState.phase === 'char_select') {
+                return (
+                    <div className={`min-h-screen flex flex-col items-center p-4 font-mono ${LEVELS[gameState.level].theme} relative overflow-y-auto`}>
+                        <Scanlines />
+                        <h2 className="text-3xl mb-8 uppercase font-bold tracking-widest text-center mt-8">Sélection du Protagoniste</h2>
+                        
+                        {gameState.previewCharacter && (
+                            <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+                                <div className="max-w-md w-full border-2 border-current p-6 bg-gray-900 shadow-2xl relative">
+                                    <button onClick={() => setGameState(p => ({...p, previewCharacter: null}))} className="absolute top-4 right-4 text-white"><Icons.X size={24}/></button>
+                                    <h2 className="text-3xl font-bold uppercase mb-2">{gameState.previewCharacter.name}</h2>
+                                    <p className="text-sm opacity-70 mb-4">{gameState.previewCharacter.role}</p>
+                                    <div className="space-y-2 text-sm border-t border-current/30 pt-4 mb-6">
+                                        <p><strong>Né(e):</strong> {gameState.previewCharacter.dob}</p>
+                                        <p><strong>Métier:</strong> {gameState.previewCharacter.job}</p>
+                                        <p className="italic">"{gameState.previewCharacter.keyFact}"</p>
+                                        <div className="grid grid-cols-3 gap-2 mt-4">
+                                            <StatBar icon={Icons.Heart} value={gameState.previewCharacter.baseHealth} color="text-red-500" />
+                                            <StatBar icon={Icons.BicepsFlexed} value={gameState.previewCharacter.baseForce} color="text-yellow-500" />
+                                            <StatBar icon={Icons.Brain} value={gameState.previewCharacter.baseMental} color="text-cyan-400" />
+                                        </div>
+                                    </div>
+                                    <button onClick={() => startGame(gameState.previewCharacter)} className="w-full py-3 bg-white text-black uppercase font-bold">Confirmer</button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl w-full z-10 pb-8">
+                            {CHARACTERS[gameState.level === 4 ? 1 : gameState.level].map(char => (
+                                <div key={char.id} className="border-2 border-current p-4 hover:bg-white/5 cursor-pointer bg-black/60" onClick={() => setGameState(p => ({...p, previewCharacter: char}))}>
+                                    <div className="w-full h-32 bg-current/10 mb-4 flex items-center justify-center rounded"><span className="text-5xl">👾</span></div>
+                                    <h3 className="text-xl font-bold">{char.name}</h3>
+                                    <p className="text-xs opacity-70 uppercase mb-4">{char.role}</p>
+                                    <div className="text-center text-[10px] uppercase opacity-50 border-t border-current/30 pt-2">[Voir Dossier]</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState.gameOver) {
+                return (
+                    <div className="min-h-screen bg-black text-red-600 font-mono flex flex-col items-center justify-center p-8 text-center">
+                        <Icons.Skull size={96} className="mb-6 animate-pulse" />
+                        <h1 className="text-6xl font-bold mb-4">ÉCHEC CRITIQUE</h1>
+                        <h2 className="text-xl text-white mb-8">{gameState.gameOverReason}</h2>
+                        <button onClick={() => window.location.reload()} className="border-2 border-red-600 px-8 py-3 hover:bg-red-900 hover:text-white uppercase font-bold">Réinitialiser</button>
+                    </div>
+                );
+            }
+
+            return (
+                <div className={`min-h-screen flex flex-col md:flex-row font-mono ${LEVELS[gameState.level].theme} overflow-hidden relative`}>
+                    <Scanlines />
+                    
+                    {/* SIDEBAR */}
+                    <div className="w-full md:w-80 border-b md:border-r border-current p-4 flex flex-col z-10 bg-black/90 backdrop-blur-md md:h-screen">
+                        <div className="flex justify-between items-center mb-4 md:block text-center md:text-left">
+                            <h1 className="text-2xl font-bold tracking-tighter">IZAR</h1>
+                            <p className="text-[10px] tracking-widest uppercase">{LEVELS[gameState.level].title}</p>
+                            <button onClick={() => setGameState(p => ({...p, audioEnabled: !p.audioEnabled}))} className="p-2 border border-current rounded-full md:hidden">
+                                {gameState.audioEnabled ? <Icons.Volume2 size={16} /> : <Icons.VolumeX size={16} />}
+                            </button>
+                        </div>
+
+                        <div className="bg-white/5 p-3 rounded border border-current/30 mb-4">
+                            <div className="flex justify-between items-center mb-2"><span className="font-bold text-xs uppercase">{gameState.character?.name}</span></div>
+                            <div className="space-y-1 mb-2">
+                                <StatBar icon={Icons.Heart} value={gameState.resources.sante} color="text-red-500" />
+                                <StatBar icon={Icons.Brain} value={gameState.resources.mental} color="text-cyan-400" />
+                                <StatBar icon={Icons.BicepsFlexed} value={gameState.resources.force} color="text-yellow-500" />
+                            </div>
+                            <div className="grid grid-cols-3 gap-1">
+                                <ResourceIcon type="eau" count={gameState.resources.eau} />
+                                <ResourceIcon type="nourriture" count={gameState.resources.nourriture} />
+                                <ResourceIcon type="medicament" count={gameState.resources.medicament} />
+                            </div>
+                        </div>
+
+                        <div className="hidden md:flex mt-auto justify-center mb-4">
+                            <button onClick={() => setGameState(p => ({...p, audioEnabled: !p.audioEnabled}))} className="p-2 border border-current rounded-full hover:bg-white/10">
+                                {gameState.audioEnabled ? <Icons.Volume2 size={20} /> : <Icons.VolumeX size={20} />}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* MAP */}
+                    <div className="flex-grow relative bg-black flex flex-col items-center justify-center p-2 overflow-hidden perspective-1000">
+                        <div className="grid gap-0 border-2 border-current shadow-lg transition-all duration-500 transform rotate-x-6" style={{ gridTemplateColumns: `repeat(${MAP_SIZE}, 1fr)`, width: 'min(80vh, 90vw)', height: 'min(80vh, 90vw)' }}>
+                            {Array.from({ length: MAP_SIZE * MAP_SIZE }).map((_, i) => {
+                                const x = i % MAP_SIZE;
+                                const y = Math.floor(i / MAP_SIZE);
+                                const isPlayer = x === playerPos.x && y === playerPos.y;
+                                const zone = gameState.missionZones.find(z => z.x === x && z.y === y);
+                                const tile = getTileType(x, y, gameState.mapSeed);
+                                return (
+                                    <div key={i} className={`relative ${getTileColor(tile, gameState.level)} flex items-center justify-center`}>
+                                        {zone && !zone.completed && <div className="absolute inset-0 flex items-center justify-center animate-bounce z-20"><Icons.AlertTriangle size={10} className="text-white drop-shadow-md" fill="black"/></div>}
+                                        {zone && zone.completed && <div className="absolute inset-0 bg-black/60"/>}
+                                        {isPlayer && <div className="absolute inset-0 flex items-center justify-center z-30"><div className="w-3 h-3 bg-white rotate-45 border border-black shadow-white shadow-sm"/></div>}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* MOBILE CONTROLS */}
+                        <div className="absolute bottom-4 right-4 z-50 flex flex-col items-center gap-1 md:hidden opacity-80">
+                            <button onClick={() => movePlayer(0, -1)} className="w-12 h-12 bg-black/50 border border-white rounded-full flex items-center justify-center active:bg-white active:text-black"><Icons.ArrowUp size={20}/></button>
+                            <div className="flex gap-1">
+                                <button onClick={() => movePlayer(-1, 0)} className="w-12 h-12 bg-black/50 border border-white rounded-full flex items-center justify-center active:bg-white active:text-black"><Icons.ArrowLeft size={20}/></button>
+                                <button onClick={() => movePlayer(0, 1)} className="w-12 h-12 bg-black/50 border border-white rounded-full flex items-center justify-center active:bg-white active:text-black"><Icons.ArrowDown size={20}/></button>
+                                <button onClick={() => movePlayer(1, 0)} className="w-12 h-12 bg-black/50 border border-white rounded-full flex items-center justify-center active:bg-white active:text-black"><Icons.ArrowRight size={20}/></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* MISSION MODAL */}
+                    {activeMission && (
+                        <div className="absolute inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+                            <div className="max-w-xl w-full border-2 border-current bg-gray-950 p-6 shadow-2xl relative">
+                                <div className="flex items-center gap-4 mb-6 border-b border-current/30 pb-4">
+                                    <div className="w-12 h-12 border border-current flex items-center justify-center bg-current/10"><Icons.MapPin size={24} /></div>
+                                    <div><h3 className="text-xl font-bold uppercase">{activeMission.title}</h3><p className="text-xs opacity-70 uppercase">{activeMission.location}</p></div>
+                                </div>
+                                <p className="text-md mb-6 leading-relaxed italic border-l-4 border-current pl-4">{activeMission.text}</p>
+                                <div className="space-y-3">
+                                    {activeMission.choices.map((c, i) => (
+                                        <button key={i} onClick={() => handleChoice(c)} className="w-full text-left p-4 border border-current/50 bg-black/40 hover:bg-current hover:text-black group text-gray-200">
+                                            <div className="flex justify-between font-bold mb-1">
+                                                <span className="group-hover:text-black transition-colors">{c.txt}</span>
+                                                <Icons.ChevronRight className="opacity-0 group-hover:opacity-100"/>
+                                            </div>
+                                            <div className="text-[10px] flex gap-2 opacity-70 group-hover:opacity-100">
+                                                {c.eff.resource?.map((r,j) => <span key={j} className={r.value<0?'text-red-500':'text-green-500'}>{r.value>0?'+':''}{r.value} {r.type}</span>)}
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* SUMMARY */}
+                    {(gameState.phase === 'summary' || gameState.phase === 'paradox_choice') && (
+                        <div className="absolute inset-0 z-50 bg-black/95 flex items-center justify-center p-4">
+                            <div className="max-w-lg w-full text-center p-8 border-2 border-white relative shadow-2xl">
+                                <h2 className="text-3xl font-bold mb-4 uppercase">{gameState.level === 4 ? "Fin de la Boucle" : "Séquence Terminée"}</h2>
+                                {gameState.level === 4 ? (
+                                    <div className="space-y-4">
+                                        <p className="italic">Le monde porte les cicatrices de vos choix.</p>
+                                        <button onClick={() => window.location.reload()} className="w-full py-3 border border-white hover:bg-white hover:text-black uppercase font-bold">Terminer</button>
+                                        <div className="flex gap-2">
+                                            <button onClick={() => setGameState(p => ({...p, level: 2, phase: 'intro', history: [], missionsCompleted: 0, mapSeed: p.mapSeed+10}))} className="flex-1 py-3 border border-orange-500 text-orange-500 hover:bg-orange-500 hover:text-black uppercase font-bold text-xs">Retour 2030</button>
+                                            <button onClick={() => setGameState(p => ({...p, level: 3, phase: 'intro', history: [], missionsCompleted: 0, mapSeed: p.mapSeed+20}))} className="flex-1 py-3 border border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-black uppercase font-bold text-xs">Retour 2019</button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <p className="mb-6">Données sauvegardées.</p>
+                                        <div className="flex justify-center gap-6 mb-6">
+                                            <div className="text-center"><Icons.Shield className="mx-auto mb-1 text-green-400"/><span className="font-bold text-xl">{gameState.stats.loyaute}</span></div>
+                                            <div className="text-center"><Icons.Heart className="mx-auto mb-1 text-blue-400"/><span className="font-bold text-xl">{gameState.stats.moralite}</span></div>
+                                            <div className="text-center"><Icons.Zap className="mx-auto mb-1 text-yellow-400"/><span className="font-bold text-xl">{gameState.stats.courage}</span></div>
+                                        </div>
+                                        <button onClick={() => setGameState(p => ({...p, level: p.level+1, phase: 'intro', missionsCompleted: 0, mapSeed: p.mapSeed+1, character: null}))} className="px-8 py-3 bg-white text-black font-bold uppercase hover:scale-105 transition-transform">Continuer</button>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<IzarGame />);
+    </script>
+</body>
+</html>
